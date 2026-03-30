@@ -1,0 +1,102 @@
+var express = require('express');
+var router = express.Router();
+var firstImage = require('../modules/firstimage');
+var ChuDe = require('../models/chude');
+var BaiViet = require('../models/baiviet');
+
+// GET: Trang chủ
+router.get('/', async (req, res) => {
+    try {
+        var cm = await ChuDe.find();
+        var bv = await BaiViet.find({ KiemDuyet: 1 })
+            .sort({ NgayDang: -1 })
+            .populate('ChuDe')
+            .populate('TaiKhoan')
+            .limit(12).exec();
+        var xnn = await BaiViet.find({ KiemDuyet: 1 })
+            .sort({ LuotXem: -1 })
+            .populate('ChuDe')
+            .populate('TaiKhoan')
+            .limit(3).exec();
+        res.render('index', {
+            title: 'Trang chủ',
+            chuyenmuc: cm,
+            baiviet: bv,
+            xemnhieunhat: xnn,
+            firstImage: firstImage
+        });
+    } catch (err) {
+        console.error(err);
+        res.send('Lỗi hiển thị trang chủ');
+    }
+});
+
+// GET: Bài viết theo chủ đề
+router.get('/baiviet/chude/:id', async (req, res) => {
+    var id = req.params.id;
+    var cm = await ChuDe.find();
+    var cd = await ChuDe.findById(id);
+    var bv = await BaiViet.find({ KiemDuyet: 1, ChuDe: id })
+        .sort({ NgayDang: -1 })
+        .populate('ChuDe')
+        .populate('TaiKhoan')
+        .limit(8).exec();
+    var xnn = await BaiViet.find({ KiemDuyet: 1, ChuDe: id })
+        .sort({ LuotXem: -1 })
+        .populate('ChuDe')
+        .populate('TaiKhoan')
+        .limit(3).exec();
+    res.render('baiviet_chude', {
+        title: 'Bài viết cùng chuyên mục',
+        chuyenmuc: cm,
+        chude: cd,
+        baiviet: bv,
+        xemnhieunhat: xnn,
+        firstImage: firstImage
+    });
+});
+
+// GET: Chi tiết bài viết
+router.get('/baiviet/chitiet/:id', async (req, res) => {
+    var id = req.params.id;
+    var cm = await ChuDe.find();
+    var bv = await BaiViet.findById(id)
+        .populate('ChuDe')
+        .populate('TaiKhoan').exec();
+    await BaiViet.updateOne({ _id: id }, { $inc: { LuotXem: 1 } });
+    var xnn = await BaiViet.find({ KiemDuyet: 1 })
+        .sort({ LuotXem: -1 })
+        .populate('ChuDe')
+        .populate('TaiKhoan')
+        .limit(3).exec();
+    res.render('baiviet_chitiet', {
+        chuyenmuc: cm,
+        baiviet: bv,
+        xemnhieunhat: xnn,
+        firstImage: firstImage
+    });
+});
+
+// GET: Tin mới nhất
+router.get('/tinmoi', async (req, res) => {
+    res.render('tinmoinhat', { title: 'Tin mới nhất' });
+});
+
+// POST: Tìm kiếm
+router.post('/timkiem', async (req, res) => {
+    var tukhoa = req.body.tukhoa;
+    var bv = [];
+    res.render('timkiem', { title: 'Kết quả tìm kiếm', baiviet: bv, tukhoa: tukhoa });
+});
+
+// GET: Lỗi
+router.get('/error', async (req, res) => {
+    res.render('error', { title: 'Lỗi' });
+});
+
+// GET: Thành công
+router.get('/success', async (req, res) => {
+    res.render('success', { title: 'Hoàn thành' });
+});
+
+module.exports = router;
